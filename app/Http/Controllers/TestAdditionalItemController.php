@@ -38,7 +38,8 @@ class TestAdditionalItemController extends Controller
     {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($validated): void {
+        $item = null;
+        DB::transaction(function () use ($validated, &$item): void {
             $item = TestAdditionalItem::create([
                 'name' => $validated['name'],
                 'description' => $validated['description'] ?? null,
@@ -49,6 +50,17 @@ class TestAdditionalItemController extends Controller
                 'amount' => $validated['price'],
             ]);
         });
+
+        if ($request->input('redirect_to') === 'bills') {
+            return redirect()->route('bills.create')->with('newAdditionalItem', [
+                'id' => $item->id,
+                'name' => $item->name,
+                'category' => null,
+                'short_name' => null,
+                'price' => (float) $validated['price'],
+                'item_type' => 'additional_item',
+            ]);
+        }
 
         return redirect()->route('test-additional-items.index')->with('success', 'Additional item created successfully');
     }

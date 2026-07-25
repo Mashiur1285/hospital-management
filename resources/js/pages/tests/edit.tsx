@@ -2,10 +2,16 @@ import { Head } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import TestForm from './partials/TestForm';
 
+interface Department {
+    id: number;
+    name: string;
+}
+
 interface TestData {
     id: number;
     name: string;
     short_name: string | null;
+    department_id: number | null;
     category: string | null;
     description: string | null;
     sample_type: string | null;
@@ -16,9 +22,10 @@ interface TestData {
 
 interface Props {
     test: TestData;
+    departments: Department[];
 }
 
-export default function EditTest({ test }: Props) {
+export default function EditTest({ test, departments }: Props) {
     return (
         <AppLayout>
             <Head title="Edit Test" />
@@ -29,7 +36,7 @@ export default function EditTest({ test }: Props) {
                     <p className="mt-1 text-sm text-gray-500">Update {test.name} information and price.</p>
                 </div>
 
-                <TestForm initialData={test} submitUrl={`/tests/${test.id}`} method="put" />
+                <TestForm initialData={test} submitUrl={`/tests/${test.id}`} method="put" departments={departments} />
             </div>
         </AppLayout>
     );

@@ -42,7 +42,7 @@ export default function DoctorForm({ genders, bloodGroups, initialData, submitUr
         designation: initialData?.designation ?? '',
         commission_percentage: initialData?.commission_percentage ?? 0,
         date_of_birth: initialData?.date_of_birth ?? '',
-        gender: initialData?.gender ?? 'male',
+        gender: initialData?.gender ?? '',
         blood_group: initialData?.blood_group ?? '',
         address: initialData?.address ?? '',
         is_system_user: initialData?.is_system_user ?? false,
@@ -210,22 +210,17 @@ export default function DoctorForm({ genders, bloodGroups, initialData, submitUr
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Select Gender</label>
-                        <div className="flex items-center gap-6 px-4 py-3 rounded-xl border border-gray-200 bg-gray-50">
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Select Gender</label>
+                        <select
+                            value={data.gender}
+                            onChange={(e) => setData('gender', e.target.value)}
+                            className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+                        >
+                            <option value="">Please select one</option>
                             {genders.map((g) => (
-                                <label key={g.value} className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                        type="radio"
-                                        name="gender"
-                                        value={g.value}
-                                        checked={data.gender === g.value}
-                                        onChange={() => setData('gender', g.value)}
-                                        className="w-4 h-4 accent-blue-600"
-                                    />
-                                    <span className="text-sm text-gray-700 capitalize">{g.name}</span>
-                                </label>
+                                <option key={g.value} value={g.value}>{g.name}</option>
                             ))}
-                        </div>
+                        </select>
                         {errors.gender && <p className="mt-1 text-xs text-red-500">{errors.gender}</p>}
                     </div>
 

@@ -9,6 +9,7 @@ class Test extends Model
     protected $fillable = [
         'name',
         'short_name',
+        'department_id',
         'category',
         'description',
         'sample_type',
@@ -29,6 +30,11 @@ class Test extends Model
     /**
      * A Test has one Price (polymorphic).
      */
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
+    }
+
     public function price()
     {
         return $this->morphOne(Price::class, 'itemable');

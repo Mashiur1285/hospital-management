@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesDateRange;
 use App\Models\Agent;
+use App\Models\Department;
 use App\Models\Doctor;
 use App\Models\Invoice;
 use App\Models\Patient;
@@ -120,15 +121,15 @@ class BillController extends Controller
                 ->latest()
                 ->get(['id', 'name', 'agent_id', 'commission_rate']),
             'tests' => Test::query()
-                ->with('price')
+                ->with('price', 'department')
                 ->where('is_active', true)
-                ->orderBy('category')
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Test $test) => [
                     'id' => $test->id,
                     'name' => $test->name,
-                    'category' => $test->category,
+                    'department' => $test->department?->name,
+                    'department_id' => $test->department_id,
                     'short_name' => $test->short_name,
                     'price' => (float) $test->price_amount,
                     'item_type' => 'test',
@@ -141,11 +142,13 @@ class BillController extends Controller
                 ->map(fn (TestAdditionalItem $item) => [
                     'id' => $item->id,
                     'name' => $item->name,
-                    'category' => 'Additional Item',
+                    'department' => null,
+                    'department_id' => null,
                     'short_name' => null,
                     'price' => (float) $item->price_amount,
                     'item_type' => 'additional_item',
                 ]),
+            'departments' => Department::where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 }

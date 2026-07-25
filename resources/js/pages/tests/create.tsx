@@ -2,7 +2,16 @@ import { Head } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import TestForm from './partials/TestForm';
 
-export default function CreateTest() {
+interface Department {
+    id: number;
+    name: string;
+}
+
+interface Props {
+    departments: Department[];
+}
+
+export default function CreateTest({ departments }: Props) {
     return (
         <AppLayout>
             <Head title="Add Test" />
@@ -13,7 +22,7 @@ export default function CreateTest() {
                     <p className="mt-1 text-sm text-gray-500">Create a new lab test with price and reporting details.</p>
                 </div>
 
-                <TestForm submitUrl="/tests" method="post" />
+                <TestForm submitUrl="/tests" method="post" departments={departments} />
             </div>
         </AppLayout>
     );

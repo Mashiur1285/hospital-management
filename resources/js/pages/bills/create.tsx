@@ -51,7 +51,8 @@ type Agent = {
 type TestItem = {
     id: number;
     name: string;
-    category: string | null;
+    department: string | null;
+    department_id: number | null;
     short_name: string | null;
     price: number;
     item_type: 'test' | 'additional_item';
@@ -78,6 +79,7 @@ interface Props {
     agents: Agent[];
     tests: TestItem[];
     additionalItems: TestItem[];
+    departments: { id: number; name: string }[];
     commissionSettings: { doctor_commission_on: string; agent_commission_on: string };
 }
 
@@ -292,12 +294,225 @@ function QuickAgentModal({ onClose }: { onClose: () => void }) {
     );
 }
 
-export default function BillsCreate({ patients, doctors, agents, tests, additionalItems, commissionSettings }: Props) {
+function QuickItemModal({ onClose, departments }: { onClose: () => void; departments: { id: number; name: string }[] }) {
+    const [tab, setTab] = useState<'test' | 'additional_item'>('test');
+    const [depts, setDepts] = useState(departments);
+    const [showQuickDeptModal, setShowQuickDeptModal] = useState(false);
+
+    const testForm = useForm({
+        name: '',
+        short_name: '',
+        department_id: '' as string | number,
+        price: '',
+        sample_type: '',
+        report_delivery_time: '',
+        is_active: true,
+        redirect_to: 'bills',
+    });
+
+    const itemForm = useForm({
+        name: '',
+        description: '',
+        price: '',
+        is_active: true,
+        redirect_to: 'bills',
+    });
+
+    const submitTest = (e: FormEvent) => {
+        e.preventDefault();
+        testForm.post('/tests', { preserveState: true, preserveScroll: true, onSuccess: onClose });
+    };
+
+    const submitItem = (e: FormEvent) => {
+        e.preventDefault();
+        itemForm.post('/test-additional-items', { preserveState: true, preserveScroll: true, onSuccess: onClose });
+    };
+
+    return (
+        <Modal
+            title="Quick Add Test / Item"
+            subtitle="Add a new investigation test or additional item directly to this bill."
+            onClose={onClose}
+        >
+            {showQuickDeptModal && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-white p-4">
+                    <div className="w-full space-y-3">
+                        <h4 className="font-semibold text-slate-800">Add Department</h4>
+                        {(() => {
+                            const deptForm = useForm({ name: '', code: '', is_active: true, redirect_to: 'bills' });
+                            return (
+                                <form onSubmit={(e) => {
+                                    e.preventDefault();
+                                    deptForm.post('/departments', {
+                                        preserveState: true,
+                                        preserveScroll: true,
+                                        onSuccess: (page) => {
+                                            const nd = (page.props as any).flash?.newDepartment as { id: number; name: string } | undefined;
+                                            if (nd) {
+                                                setDepts(prev => [...prev, nd].sort((a, b) => a.name.localeCompare(b.name)));
+                                                testForm.setData('department_id', nd.id);
+                                            }
+                                            setShowQuickDeptModal(false);
+                                        },
+                                    });
+                                }} className="space-y-2">
+                                    <input value={deptForm.data.name} onChange={e => deptForm.setData('name', e.target.value)} className={modalInput} placeholder="Department name" autoFocus />
+                                    {deptForm.errors.name && <p className="text-xs text-rose-500">{deptForm.errors.name}</p>}
+                                    <input value={deptForm.data.code} onChange={e => deptForm.setData('code', e.target.value)} className={modalInput} placeholder="Short code (optional)" />
+                                    <div className="flex gap-2 pt-1">
+                                        <button type="button" onClick={() => setShowQuickDeptModal(false)} className="flex-1 rounded-xl border border-slate-200 py-2 text-sm text-slate-600 hover:bg-slate-50">Cancel</button>
+                                        <button type="submit" disabled={deptForm.processing} className="flex-1 rounded-xl bg-cyan-600 py-2 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60">Add</button>
+                                    </div>
+                                </form>
+                            );
+                        })()}
+                    </div>
+                </div>
+            )}
+            <div className="mb-4 flex rounded-xl bg-slate-100 p-1">
+                <button
+                    type="button"
+                    onClick={() => setTab('test')}
+                    className={`flex-1 rounded-lg py-2 text-xs font-semibold transition ${
+                        tab === 'test' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    Investigation Test
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setTab('additional_item')}
+                    className={`flex-1 rounded-lg py-2 text-xs font-semibold transition ${
+                        tab === 'additional_item' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    Additional Item / Service
+                </button>
+            </div>
+
+            {tab === 'test' ? (
+                <form onSubmit={submitTest}>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                            <label className={modalLabel}>Test Name *</label>
+                            <input
+                                value={testForm.data.name}
+                                onChange={(e) => testForm.setData('name', e.target.value)}
+                                className={modalInput}
+                                placeholder="e.g. CBC (Complete Blood Count)"
+                                autoFocus
+                            />
+                            {testForm.errors.name ? <p className="mt-1 text-xs text-rose-500">{testForm.errors.name}</p> : null}
+                        </div>
+                        <div>
+                            <label className={modalLabel}>Short Name</label>
+                            <input
+                                value={testForm.data.short_name}
+                                onChange={(e) => testForm.setData('short_name', e.target.value)}
+                                className={modalInput}
+                                placeholder="e.g. CBC"
+                            />
+                        </div>
+                        <div>
+                            <label className={modalLabel}>Price (৳) *</label>
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={testForm.data.price}
+                                onChange={(e) => testForm.setData('price', e.target.value)}
+                                className={modalInput}
+                                placeholder="500"
+                            />
+                            {testForm.errors.price ? <p className="mt-1 text-xs text-rose-500">{testForm.errors.price}</p> : null}
+                        </div>
+                        <div className="sm:col-span-2">
+                            <label className={modalLabel}>Department</label>
+                            <div className="flex gap-2">
+                                <select
+                                    value={testForm.data.department_id}
+                                    onChange={(e) => testForm.setData('department_id', e.target.value ? Number(e.target.value) : '')}
+                                    className={`${modalInput} flex-1`}
+                                >
+                                    <option value="">— Select Department —</option>
+                                    {depts.map(d => (
+                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                    ))}
+                                </select>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowQuickDeptModal(true)}
+                                    title="Add new department"
+                                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-600 transition hover:bg-cyan-100"
+                                >
+                                    <Plus className="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label className={modalLabel}>Sample Type</label>
+                            <input
+                                value={testForm.data.sample_type}
+                                onChange={(e) => testForm.setData('sample_type', e.target.value)}
+                                className={modalInput}
+                                placeholder="e.g. Blood"
+                            />
+                        </div>
+                    </div>
+                    <SubmitRow processing={testForm.processing} onClose={onClose} label="Save & Add Test" />
+                </form>
+            ) : (
+                <form onSubmit={submitItem}>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                            <label className={modalLabel}>Item Name *</label>
+                            <input
+                                value={itemForm.data.name}
+                                onChange={(e) => itemForm.setData('name', e.target.value)}
+                                className={modalInput}
+                                placeholder="e.g. Syringe / Registration Fee"
+                                autoFocus
+                            />
+                            {itemForm.errors.name ? <p className="mt-1 text-xs text-rose-500">{itemForm.errors.name}</p> : null}
+                        </div>
+                        <div className="sm:col-span-2">
+                            <label className={modalLabel}>Price (৳) *</label>
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={itemForm.data.price}
+                                onChange={(e) => itemForm.setData('price', e.target.value)}
+                                className={modalInput}
+                                placeholder="50"
+                            />
+                            {itemForm.errors.price ? <p className="mt-1 text-xs text-rose-500">{itemForm.errors.price}</p> : null}
+                        </div>
+                        <div className="sm:col-span-2">
+                            <label className={modalLabel}>Description</label>
+                            <input
+                                value={itemForm.data.description}
+                                onChange={(e) => itemForm.setData('description', e.target.value)}
+                                className={modalInput}
+                                placeholder="Optional details..."
+                            />
+                        </div>
+                    </div>
+                    <SubmitRow processing={itemForm.processing} onClose={onClose} label="Save & Add Item" />
+                </form>
+            )}
+        </Modal>
+    );
+}
+
+export default function BillsCreate({ patients, doctors, agents, tests, additionalItems, departments: initialDepartments, commissionSettings }: Props) {
     const page = usePage<{
         flash?: {
             newAgent?: { id: number; name: string; agent_id: string; commission_rate: number };
             newPatient?: { id: number; first_name: string; last_name: string | null; phone: string };
             newDoctor?: { id: number; first_name: string; last_name: string | null };
+            newTest?: { id: number; name: string; department: string | null; department_id: number | null; short_name: string | null; price: number; item_type: 'test' };
+            newAdditionalItem?: { id: number; name: string; department: string | null; department_id: number | null; short_name: string | null; price: number; item_type: 'additional_item' };
         };
     }>();
     const [phoneQuery, setPhoneQuery] = useState('');
@@ -309,6 +524,8 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
     const [patientModalOpen, setPatientModalOpen] = useState(false);
     const [doctorModalOpen, setDoctorModalOpen] = useState(false);
     const [agentModalOpen, setAgentModalOpen] = useState(false);
+    const [testModalOpen, setTestModalOpen] = useState(false);
+    const [dynamicTests, setDynamicTests] = useState<TestItem[]>([]);
 
     const { data, setData, post, processing, errors, reset } = useForm<InvoiceFormData>({
         patient_id: null,
@@ -325,8 +542,21 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
         additional_items: [],
     });
 
-    const catalogItems = [...tests, ...additionalItems];
-    const categories = ['all', ...new Set(catalogItems.map((test) => test.category || 'Uncategorized'))];
+    const catalogItems = [
+        ...tests,
+        ...additionalItems,
+        ...dynamicTests.filter(
+            (dt) =>
+                !tests.some((t) => t.id === dt.id && dt.item_type === 'test') &&
+                !additionalItems.some((i) => i.id === dt.id && dt.item_type === 'additional_item'),
+        ),
+    ];
+    // Static category filter: All | Test | Additional Item
+    const CATEGORY_OPTIONS = [
+        { value: 'all', label: 'All Categories' },
+        { value: 'test', label: 'Investigation Test' },
+        { value: 'additional_item', label: 'Additional Item' },
+    ];
 
     const phoneMatches = patients.filter((patient) => {
         if (!phoneQuery.trim()) return false;
@@ -361,10 +591,10 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
 
     const filteredTests = catalogItems.filter((test) => {
         const matchesCategory =
-            categoryFilter === 'all' || (test.category || 'Uncategorized') === categoryFilter;
+            categoryFilter === 'all' || test.item_type === categoryFilter;
         const matchesQuery =
             !testQuery.trim() ||
-            [test.name, test.short_name ?? '', test.category ?? '']
+            [test.name, test.short_name ?? '', test.department ?? '']
                 .join(' ')
                 .toLowerCase()
                 .includes(testQuery.toLowerCase());
@@ -412,6 +642,8 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
     const newAgent = page.props.flash?.newAgent;
     const newPatient = page.props.flash?.newPatient;
     const newDoctor = page.props.flash?.newDoctor;
+    const newTest = page.props.flash?.newTest;
+    const newAdditionalItem = page.props.flash?.newAdditionalItem;
     useEffect(() => {
         if (newAgent) {
             setData('agent_id', newAgent.id);
@@ -433,15 +665,108 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [newDoctor?.id]);
+    useEffect(() => {
+        if (newTest) {
+            setDynamicTests((prev) => {
+                if (prev.some((t) => t.id === newTest.id && t.item_type === 'test')) return prev;
+                return [...prev, { ...newTest, item_type: 'test' }];
+            });
+            setData((prev) => {
+                if (prev.tests.some((t) => t.test_id === newTest.id)) return prev;
+                return { ...prev, tests: [...prev.tests, { test_id: newTest.id, price: newTest.price }] };
+            });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [newTest?.id]);
+    useEffect(() => {
+        if (newAdditionalItem) {
+            setDynamicTests((prev) => {
+                if (prev.some((i) => i.id === newAdditionalItem.id && i.item_type === 'additional_item')) return prev;
+                return [...prev, { ...newAdditionalItem, item_type: 'additional_item' }];
+            });
+            setData((prev) => {
+                if (prev.additional_items.some((i) => i.item_id === newAdditionalItem.id)) return prev;
+                return { ...prev, additional_items: [...prev.additional_items, { item_id: newAdditionalItem.id, price: newAdditionalItem.price }] };
+            });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [newAdditionalItem?.id]);
 
     useEffect(() => {
-        if (!phoneQuery.trim()) return;
+        const normalizedQuery = normalizePhone(phoneQuery);
+
+        if (!normalizedQuery) {
+            if (data.patient_id !== null) {
+                setData('patient_id', null);
+            }
+            return;
+        }
+
         const exactMatch = patients.find(
-            (patient) => normalizePhone(patient.phone) === normalizePhone(phoneQuery),
+            (patient) => normalizePhone(patient.phone) === normalizedQuery,
         );
-        if (exactMatch) setData('patient_id', exactMatch.id);
+
+        if (exactMatch) {
+            if (data.patient_id !== exactMatch.id) {
+                setData('patient_id', exactMatch.id);
+            }
+        } else {
+            if (selectedPatient && normalizePhone(selectedPatient.phone) !== normalizedQuery) {
+                setData('patient_id', null);
+            }
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [patients, phoneQuery]);
+
+    useEffect(() => {
+        const query = doctorQuery.trim().toLowerCase();
+        if (!query) {
+            if (data.doctor_id !== null) {
+                setData('doctor_id', null);
+                setData('doctor_discount', 0);
+            }
+            return;
+        }
+
+        if (selectedDoctor) {
+            const docName = fullName(selectedDoctor.first_name, selectedDoctor.last_name).toLowerCase();
+            const docPhone = (selectedDoctor.personal_number ?? '').toLowerCase();
+            const docSpec = (selectedDoctor.specialties ?? '').toLowerCase();
+            const docDesig = (selectedDoctor.designation ?? '').toLowerCase();
+            const matchesSelected =
+                docName.includes(query) ||
+                docPhone.includes(query) ||
+                docSpec.includes(query) ||
+                docDesig.includes(query);
+
+            if (!matchesSelected) {
+                setData('doctor_id', null);
+                setData('doctor_discount', 0);
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [doctors, doctorQuery]);
+
+    useEffect(() => {
+        const query = agentQuery.trim().toLowerCase();
+        if (!query) {
+            if (data.agent_id !== null) {
+                setData('agent_id', null);
+            }
+            return;
+        }
+
+        if (selectedAgent) {
+            const agentName = selectedAgent.name.toLowerCase();
+            const agentId = selectedAgent.agent_id.toLowerCase();
+            const matchesSelected = agentName.includes(query) || agentId.includes(query);
+
+            if (!matchesSelected) {
+                setData('agent_id', null);
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [agents, agentQuery]);
 
     const toggleTest = (test: TestItem) => {
         if (test.item_type === 'additional_item') {
@@ -579,9 +904,21 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                                     <p>Address: {selectedPatient.address || 'Not available'}</p>
                                                 </div>
                                             </div>
-                                            <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600">
-                                                {selectedPatient.patient_category || 'Patient'}
-                                            </span>
+                                            <div className="flex flex-col items-end gap-2">
+                                                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600">
+                                                    {selectedPatient.patient_category || 'Patient'}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setData('patient_id', null);
+                                                        setPhoneQuery('');
+                                                    }}
+                                                    className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-rose-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                                                >
+                                                    Cancel / Clear
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 ) : hasPatientSearch && phoneMatches.length === 0 ? (
@@ -604,23 +941,25 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                 {hasPatientSearch && phoneMatches.length > 0 && !selectedPatient ? (
                                     <div className="space-y-2">
                                         <p className="text-sm font-semibold text-slate-700">Matching patients</p>
-                                        {phoneMatches.slice(0, 4).map((patient) => (
-                                            <button
-                                                key={patient.id}
-                                                type="button"
-                                                onClick={() => {
-                                                    setData('patient_id', patient.id);
-                                                    setPhoneQuery(patient.phone);
-                                                }}
-                                                className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left transition hover:border-cyan-300 hover:bg-cyan-50"
-                                            >
-                                                <div>
-                                                    <p className="font-medium text-slate-900">{fullName(patient.first_name, patient.last_name)}</p>
-                                                    <p className="text-sm text-slate-500">{patient.phone}</p>
-                                                </div>
-                                                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-700">Select</span>
-                                            </button>
-                                        ))}
+                                        <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                                            {phoneMatches.slice(0, 20).map((patient) => (
+                                                <button
+                                                    key={patient.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setData('patient_id', patient.id);
+                                                        setPhoneQuery(patient.phone);
+                                                    }}
+                                                    className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left transition hover:border-cyan-300 hover:bg-cyan-50"
+                                                >
+                                                    <div>
+                                                        <p className="font-medium text-slate-900">{fullName(patient.first_name, patient.last_name)}</p>
+                                                        <p className="text-sm text-slate-500">{patient.phone}</p>
+                                                    </div>
+                                                    <span className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-700">Select</span>
+                                                </button>
+                                            ))}
+                                        </div>
                                     </div>
                                 ) : null}
 
@@ -703,8 +1042,8 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                         </div>
                                     ) : null}
 
-                                    <div className="mt-3 space-y-2">
-                                        {filteredDoctors.slice(0, 4).map((doctor) => (
+                                    <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
+                                        {filteredDoctors.slice(0, 20).map((doctor) => (
                                             <button
                                                 key={doctor.id}
                                                 type="button"
@@ -789,8 +1128,8 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                             </button>
                                         </div>
                                     ) : (
-                                        <div className="mt-3 space-y-2">
-                                            {filteredAgents.slice(0, 4).map((agent) => (
+                                        <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
+                                            {filteredAgents.slice(0, 20).map((agent) => (
                                                 <button
                                                     key={agent.id}
                                                     type="button"
@@ -825,15 +1164,25 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                             </div>
 
                             <div className="mt-8 flex flex-col gap-4">
-                                <div className="relative">
-                                    <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                                    <input
-                                        type="text"
-                                        value={testQuery}
-                                        onChange={(event) => setTestQuery(event.target.value)}
-                                        placeholder="Search tests"
-                                        className={`${inputClasses} pl-12`}
-                                    />
+                                <div className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                                        <input
+                                            type="text"
+                                            value={testQuery}
+                                            onChange={(event) => setTestQuery(event.target.value)}
+                                            placeholder="Search tests"
+                                            className={`${inputClasses} pl-12`}
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setTestModalOpen(true)}
+                                        title="Quick add test or additional item"
+                                        className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-cyan-600 text-white transition hover:bg-cyan-700"
+                                    >
+                                        <Plus className="h-5 w-5" />
+                                    </button>
                                 </div>
                                 <div className="relative">
                                     <select
@@ -841,9 +1190,9 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                         onChange={(event) => setCategoryFilter(event.target.value)}
                                         className={`${inputClasses} appearance-none pr-12`}
                                     >
-                                        {categories.map((category) => (
-                                            <option key={category} value={category}>
-                                                {category === 'all' ? 'All Categories' : category}
+                                        {CATEGORY_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>
+                                                {opt.label}
                                             </option>
                                         ))}
                                     </select>
@@ -852,7 +1201,7 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                             </div>
                             {errors.tests ? <p className="mt-2 text-xs text-rose-500">{errors.tests}</p> : null}
 
-                            <div className="mt-6 max-h-[820px] space-y-4 overflow-y-auto pr-1">
+                            <div className="mt-6 max-h-[520px] space-y-3 overflow-y-auto pr-1">
                                 {filteredTests.map((test) => {
                                     const selected =
                                         test.item_type === 'additional_item'
@@ -863,28 +1212,28 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                             key={`${test.item_type}-${test.id}`}
                                             type="button"
                                             onClick={() => toggleTest(test)}
-                                            className={`flex w-full items-center gap-4 rounded-[1.7rem] border px-5 py-5 text-left transition ${
+                                            className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition ${
                                                 selected
-                                                    ? 'border-cyan-300 bg-cyan-50/70 shadow-[0_18px_38px_-30px_rgba(8,145,178,0.55)]'
+                                                    ? 'border-cyan-300 bg-cyan-50/70 shadow-[0_10px_25px_-15px_rgba(8,145,178,0.45)]'
                                                     : 'border-slate-200 bg-white hover:border-cyan-200 hover:bg-slate-50'
                                             }`}
                                         >
                                             <div
-                                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${
+                                                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
                                                     selected ? 'border-cyan-500 bg-cyan-500 text-white' : 'border-cyan-500/80 bg-white text-transparent'
                                                 }`}
                                             >
-                                                <Check className="h-4 w-4" />
+                                                <Check className="h-3.5 w-3.5" />
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <p className="text-xl font-semibold leading-tight text-slate-950">{test.name}</p>
-                                                <p className="mt-1 text-sm text-slate-500">{test.category || 'Uncategorized'}</p>
-                                                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
+                                                <p className="text-base font-semibold leading-snug text-slate-950">{test.name}</p>
+                                                <p className="text-xs text-slate-500">{test.department ?? (test.item_type === 'additional_item' ? 'Additional Item' : 'No Department')}</p>
+                                                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
                                                     {test.item_type === 'additional_item' ? 'Additional Item' : 'Test'}
                                                 </p>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-2xl font-semibold text-cyan-600">{formatCurrency(test.price)}</p>
+                                                <p className="text-base font-bold text-cyan-700">{formatCurrency(test.price)}</p>
                                             </div>
                                         </button>
                                     );
@@ -910,27 +1259,27 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                             </div>
 
                             <div className="mt-8 space-y-5">
-                                <div className="space-y-1">
+                                <div className="max-h-[260px] space-y-1 overflow-y-auto pr-1">
                                     {selectedTests.length || selectedAdditionalItems.length ? (
                                         [...selectedTests, ...selectedAdditionalItems].map((test) => (
                                             <div
                                                 key={`${test.item_type}-${test.id}`}
-                                                className="flex items-center justify-between gap-4 border-b border-slate-200 py-3"
+                                                className="flex items-center justify-between gap-3 border-b border-slate-200 py-2.5"
                                             >
                                                 <div className="min-w-0">
-                                                    <p className="truncate text-lg font-medium text-slate-900">{test.name}</p>
-                                                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+                                                    <p className="truncate text-sm font-medium text-slate-900">{test.name}</p>
+                                                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                                                         {test.item_type === 'additional_item' ? 'Additional Item' : 'Test'}
                                                     </p>
                                                 </div>
-                                                <div className="flex items-center gap-4">
-                                                    <span className="text-xl font-semibold text-slate-900">{formatCurrency(test.price)}</span>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-sm font-semibold text-slate-900">{formatCurrency(test.price)}</span>
                                                     <button
                                                         type="button"
                                                         onClick={() => removeTest(test)}
                                                         className="text-slate-400 transition hover:text-rose-500"
                                                     >
-                                                        <Trash2 className="h-5 w-5" />
+                                                        <Trash2 className="h-4 w-4" />
                                                     </button>
                                                 </div>
                                             </div>
@@ -952,25 +1301,25 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                         <BadgePercent className="h-5 w-5 text-slate-500" />
                                         <h3 className="text-lg font-semibold text-slate-900">Discount</h3>
                                     </div>
-                                    <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+                                    <div className="flex flex-col gap-3">
                                         <div className="relative">
                                             <select
                                                 value={data.discount_type}
                                                 onChange={(event) => setData('discount_type', event.target.value as 'flat' | 'percent')}
                                                 className={`${inputClasses} appearance-none pr-12`}
                                             >
-                                                <option value="flat">৳ Flat</option>
-                                                <option value="percent">% Percent</option>
+                                                <option value="flat">৳ Flat Amount</option>
+                                                <option value="percent">% Percentage</option>
                                             </select>
                                             <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                                         </div>
                                         <input
                                             type="number"
                                             min="0"
-                                            value={data.discount_value}
+                                            value={data.discount_value || ''}
                                             onChange={(event) => setData('discount_value', Number(event.target.value || 0))}
-                                            placeholder="0"
-                                            className={inputClasses}
+                                            placeholder={data.discount_type === 'percent' ? 'e.g. 10 (%)' : 'e.g. 500 (৳)'}
+                                            className="w-full rounded-2xl border border-slate-200 bg-white px-5 py-4 text-2xl font-semibold text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-100"
                                         />
                                     </div>
                                 </div>
@@ -1072,6 +1421,7 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
             {patientModalOpen ? <QuickPatientModal onClose={() => setPatientModalOpen(false)} /> : null}
             {doctorModalOpen ? <QuickDoctorModal onClose={() => setDoctorModalOpen(false)} /> : null}
             {agentModalOpen ? <QuickAgentModal onClose={() => setAgentModalOpen(false)} /> : null}
+            {testModalOpen ? <QuickItemModal onClose={() => setTestModalOpen(false)} departments={initialDepartments} /> : null}
         </AppLayout>
     );
 }

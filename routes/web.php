@@ -12,14 +12,18 @@ use App\Http\Controllers\PatientController;
 use App\Http\Controllers\Reports\PaymentReportController;
 use App\Http\Controllers\Reports\SalesReportController;
 use App\Http\Controllers\Reports\TestReportController;
+use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\TestAdditionalItemController;
 use App\Http\Controllers\TestController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 
-Route::inertia('/', 'welcome', [
-    'canRegister' => Features::enabled(Features::registration()),
-])->name('home');
+Route::get('/', function () {
+    if (auth()->check()) {
+        return redirect()->route('dashboard');
+    }
+    return redirect()->route('login');
+})->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -28,6 +32,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('patients', PatientController::class);
     Route::resource('tests', TestController::class)->except(['show']);
     Route::resource('test-additional-items', TestAdditionalItemController::class)->except(['show']);
+    Route::resource('departments', DepartmentController::class)->except(['show']);
 
     // Agents
     Route::resource('agents', AgentController::class)->only(['index', 'store', 'update', 'destroy']);

@@ -16,6 +16,7 @@ class UpdateTestRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'short_name' => ['nullable', 'string', 'max:100'],
+            'department_id' => ['nullable', 'integer', 'exists:departments,id'],
             'category' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string'],
             'sample_type' => ['nullable', 'string', 'max:120'],

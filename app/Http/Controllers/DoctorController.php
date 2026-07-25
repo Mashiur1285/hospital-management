@@ -25,8 +25,8 @@ class DoctorController extends Controller
     public function create(): Response
     {
         return Inertia::render('doctors/create', [
-            'genders'     => Gender::cases(),
-            'bloodGroups' => BloodGroup::cases(),
+            'genders'     => collect(Gender::cases())->map(fn($g) => ['name' => $g->label(), 'value' => $g->value]),
+            'bloodGroups' => collect(BloodGroup::cases())->map(fn($bg) => ['name' => $bg->value, 'value' => $bg->value]),
         ]);
     }
 
@@ -54,8 +54,8 @@ class DoctorController extends Controller
     {
         return Inertia::render('doctors/edit', [
             'doctor'      => $doctor,
-            'genders'     => Gender::cases(),
-            'bloodGroups' => BloodGroup::cases(),
+            'genders'     => collect(Gender::cases())->map(fn($g) => ['name' => $g->label(), 'value' => $g->value]),
+            'bloodGroups' => collect(BloodGroup::cases())->map(fn($bg) => ['name' => $bg->value, 'value' => $bg->value]),
         ]);
     }
 
