@@ -46,6 +46,12 @@ class PatientController extends Controller
 
         $data['created_by'] = auth()->id();
 
+        // patient_category is NOT NULL (default 'regular'); an empty field arrives
+        // as null after ConvertEmptyStringsToNull, so fall back to the default.
+        if (empty($data['patient_category'])) {
+            $data['patient_category'] = 'regular';
+        }
+
         $patient = $this->patientService->create($data);
 
         // If a draft was converted, delete it

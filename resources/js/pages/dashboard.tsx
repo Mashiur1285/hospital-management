@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     Activity,
     ArrowRight,
@@ -59,8 +59,11 @@ interface RecentBill {
     payment_status: 'Due' | 'Partial' | 'Paid';
     invoice_date: string | null;
 }
+type Period = 'today' | 'yesterday' | 'month';
+
 interface Props {
-    monthSummary: Summary;
+    period: Period;
+    summary: Summary;
     todaySummary: Summary;
     salesActivity: { date: string; paid: number; due: number; total: number }[];
     doctorReferences: DoctorRef[];
@@ -69,6 +72,18 @@ interface Props {
     recentBills: RecentBill[];
     filters: { start_date: string; end_date: string };
 }
+
+const periodOptions: { value: Period; label: string }[] = [
+    { value: 'today', label: 'Today' },
+    { value: 'yesterday', label: 'Yesterday' },
+    { value: 'month', label: 'This Month' },
+];
+
+const periodLabels: Record<Period, string> = {
+    today: 'Today · Overview',
+    yesterday: 'Yesterday · Overview',
+    month: 'This Month · Overview',
+};
 
 const statusStyles: Record<string, string> = {
     Paid: 'bg-emerald-50 text-emerald-700',
@@ -106,7 +121,8 @@ function Kpi({
 const tooltipContentStyle = { borderRadius: 12, border: '1px solid #e5e7eb', fontSize: 12 };
 
 export default function Dashboard({
-    monthSummary,
+    period,
+    summary,
     todaySummary,
     salesActivity,
     doctorReferences,
@@ -114,6 +130,10 @@ export default function Dashboard({
     testsSummary,
     recentBills,
 }: Props) {
+    const changePeriod = (value: Period) => {
+        router.get('/dashboard', { period: value }, { preserveState: true, preserveScroll: true, replace: true });
+    };
+
     return (
         <AppLayout>
             <Head title="Dashboard" />
@@ -132,26 +152,43 @@ export default function Dashboard({
                     </Link>
                 </div>
 
-                {/* Big month overview tile */}
+                {/* Sales & collection overview tile (period-toggled) */}
                 {(() => {
                     const breakdown = [
-                        { label: 'Collected', value: monthSummary.paid, color: '#10b981' },
-                        { label: 'Due', value: monthSummary.due, color: '#f43f5e' },
-                        { label: 'Discount', value: monthSummary.discount, color: '#f59e0b' },
-                        { label: 'Doctor Commission', value: monthSummary.doctor_commission, color: '#06b6d4' },
-                        { label: 'Agent Commission', value: monthSummary.agent_commission, color: '#8b5cf6' },
+                        { label: 'Collected', value: summary.paid, color: '#10b981' },
+                        { label: 'Due', value: summary.due, color: '#f43f5e' },
+                        { label: 'Discount', value: summary.discount, color: '#f59e0b' },
+                        { label: 'Doctor Commission', value: summary.doctor_commission, color: '#06b6d4' },
+                        { label: 'Agent Commission', value: summary.agent_commission, color: '#8b5cf6' },
                     ];
                     const chartData = breakdown.filter((b) => b.value > 0);
                     return (
                         <div className="mb-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-                            <div className="mb-5 flex items-center justify-between">
+                            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
-                                    <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">This Month · Overview</p>
+                                    <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{periodLabels[period]}</p>
                                     <h2 className="mt-1 text-lg font-semibold text-gray-800">Sales &amp; Collection Summary</h2>
                                 </div>
-                                <span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-600">
-                                    <TrendingUp className="h-5 w-5" />
-                                </span>
+                                <div className="flex items-center gap-3">
+                                    <div className="inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
+                                        {periodOptions.map((opt) => (
+                                            <button
+                                                key={opt.value}
+                                                onClick={() => changePeriod(opt.value)}
+                                                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                                                    period === opt.value
+                                                        ? 'bg-white text-cyan-700 shadow-sm'
+                                                        : 'text-gray-500 hover:text-gray-700'
+                                                }`}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-600">
+                                        <TrendingUp className="h-5 w-5" />
+                                    </span>
+                                </div>
                             </div>
 
                             <div className="grid gap-6 lg:grid-cols-[1.1fr_1.4fr] xl:grid-cols-[1fr_1.6fr]">
@@ -159,17 +196,17 @@ export default function Dashboard({
                                 <div className="flex flex-col justify-center gap-5">
                                     <div>
                                         <p className="text-sm text-gray-500">Total Sales</p>
-                                        <p className="mt-1 text-4xl font-bold tracking-tight text-gray-900">{formatCurrency(monthSummary.total)}</p>
-                                        <p className="mt-1 text-xs text-gray-400">{monthSummary.total_bills} bills · Subtotal {formatCurrency(monthSummary.subtotal)}</p>
+                                        <p className="mt-1 text-4xl font-bold tracking-tight text-gray-900">{formatCurrency(summary.total)}</p>
+                                        <p className="mt-1 text-xs text-gray-400">{summary.total_bills} bills · Subtotal {formatCurrency(summary.subtotal)}</p>
                                     </div>
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="rounded-xl bg-emerald-50 px-4 py-3">
                                             <p className="text-xs font-medium text-emerald-700/70">Collected</p>
-                                            <p className="mt-0.5 text-xl font-bold text-emerald-700">{formatCurrency(monthSummary.paid)}</p>
+                                            <p className="mt-0.5 text-xl font-bold text-emerald-700">{formatCurrency(summary.paid)}</p>
                                         </div>
                                         <div className="rounded-xl bg-rose-50 px-4 py-3">
                                             <p className="text-xs font-medium text-rose-700/70">Due</p>
-                                            <p className="mt-0.5 text-xl font-bold text-rose-600">{formatCurrency(monthSummary.due)}</p>
+                                            <p className="mt-0.5 text-xl font-bold text-rose-600">{formatCurrency(summary.due)}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -193,7 +230,7 @@ export default function Dashboard({
                                         )}
                                         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                                             <span className="text-[10px] uppercase tracking-wider text-gray-400">Total</span>
-                                            <span className="text-sm font-bold text-gray-800">{formatCurrency(monthSummary.total)}</span>
+                                            <span className="text-sm font-bold text-gray-800">{formatCurrency(summary.total)}</span>
                                         </div>
                                     </div>
                                     <div className="space-y-2.5">
