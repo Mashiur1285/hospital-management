@@ -118,7 +118,18 @@ function Kpi({
     );
 }
 
-const tooltipContentStyle = { borderRadius: 12, border: '1px solid #e5e7eb', fontSize: 12 };
+const tooltipContentStyle = {
+    borderRadius: 12,
+    border: '1px solid #e5e7eb',
+    backgroundColor: '#fff',
+    color: '#111',
+    boxShadow: '0 10px 20px rgba(15,23,42,0.08)',
+    fontSize: 12,
+};
+
+const tooltipWrapperStyle = {
+    zIndex: 50,
+};
 
 export default function Dashboard({
     period,
@@ -215,23 +226,25 @@ export default function Dashboard({
                                 <div className="grid items-center gap-4 sm:grid-cols-[180px_1fr]">
                                     <div className="relative h-[180px]">
                                         {chartData.length > 0 ? (
-                                            <ResponsiveContainer width="100%" height="100%">
-                                                <PieChart>
-                                                    <Pie data={chartData} dataKey="value" nameKey="label" innerRadius={52} outerRadius={80} paddingAngle={2} stroke="none">
-                                                        {chartData.map((entry) => (
-                                                            <Cell key={entry.label} fill={entry.color} />
-                                                        ))}
-                                                    </Pie>
-                                                    <Tooltip contentStyle={tooltipContentStyle} formatter={(v) => formatCurrency(Number(v))} />
-                                                </PieChart>
-                                            </ResponsiveContainer>
+                                            <>
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <PieChart>
+                                                        <Pie data={chartData} dataKey="value" nameKey="label" innerRadius={52} outerRadius={80} paddingAngle={2} stroke="none">
+                                                            {chartData.map((entry) => (
+                                                                <Cell key={entry.label} fill={entry.color} />
+                                                            ))}
+                                                        </Pie>
+                                                        <Tooltip wrapperStyle={tooltipWrapperStyle} contentStyle={tooltipContentStyle} formatter={(v) => formatCurrency(Number(v))} />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                                                    <span className="text-[10px] uppercase tracking-wider text-gray-400">Total</span>
+                                                    <span className="text-sm font-bold text-gray-800">{formatCurrency(summary.total)}</span>
+                                                </div>
+                                            </>
                                         ) : (
                                             <div className="flex h-full items-center justify-center text-sm text-gray-400">No data</div>
                                         )}
-                                        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                                            <span className="text-[10px] uppercase tracking-wider text-gray-400">Total</span>
-                                            <span className="text-sm font-bold text-gray-800">{formatCurrency(summary.total)}</span>
-                                        </div>
                                     </div>
                                     <div className="space-y-2.5">
                                         {breakdown.map((b) => (

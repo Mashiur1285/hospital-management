@@ -1385,8 +1385,12 @@ export default function BillsCreate({ patients, doctors, agents, tests, addition
                                             <input
                                                 type="number"
                                                 min="0"
+                                                max={netAmount}
                                                 value={data.paid_amount}
-                                                onChange={(event) => setData('paid_amount', Number(event.target.value || 0))}
+                                                onChange={(event) => {
+                                                    const value = Number(event.target.value || 0);
+                                                    setData('paid_amount', Math.min(value, netAmount));
+                                                }}
                                                 placeholder="Paid amount"
                                                 className={inputClasses}
                                             />

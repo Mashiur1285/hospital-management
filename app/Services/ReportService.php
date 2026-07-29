@@ -57,7 +57,7 @@ class ReportService
             'agent_commission'  => (float) (clone $base)->sum('agent_commission_amount'),
             'total_bills'      => (int) (clone $base)->count(),
         ];
-        $days = max(1, $start->diffInDays($end) + 1);
+        $days = max(1, $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1);
         $summary['average_sales'] = round($summary['total_sales'] / $days, 2);
 
         $rows = Invoice::query()
