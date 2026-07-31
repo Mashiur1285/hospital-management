@@ -14,7 +14,7 @@ const presets: { label: string; get: () => [string, string] }[] = [
     {
         label: 'Today',
         get: () => {
-            const d = new Date().toISOString().slice(0, 10);
+            const d = new Date().toLocaleDateString('en-CA');
             return [d, d];
         },
     },
