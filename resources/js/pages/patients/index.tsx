@@ -1,6 +1,6 @@
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, useForm, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, FileText, Eye, Edit, Trash2 } from 'lucide-react';
 
 interface PaginatedData {
@@ -13,11 +13,46 @@ interface PaginatedData {
 interface Props {
     patients: PaginatedData;
     drafts: any[];
+    search?: string;
 }
 
-export default function Index({ patients, drafts }: Props) {
+export default function Index({ patients, drafts, search = '' }: Props) {
     const [activeTab, setActiveTab] = useState<'all' | 'drafts'>('all');
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState(search);
+    const [searchTimeout, setSearchTimeout] = useState<any>(null);
+
+    // Helper: format age from ISO date string (YYYY-MM-DD)
+    const formatAge = (dob?: string) => {
+        if (!dob) return 'N/A';
+        try {
+            const birth = new Date(dob);
+            const today = new Date();
+
+            let years = today.getFullYear() - birth.getFullYear();
+            let months = today.getMonth() - birth.getMonth();
+            let days = today.getDate() - birth.getDate();
+
+            if (days < 0) {
+                months -= 1;
+                const prevMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+                days += prevMonth.getDate();
+            }
+
+            if (months < 0) {
+                years -= 1;
+                months += 12;
+            }
+
+            let parts: string[] = [];
+            if (years > 0) parts.push(`${years}Y`);
+            if (months > 0) parts.push(`${months}M`);
+            if (years === 0 && months === 0) parts.push(`${days}D`);
+
+            return parts.join(' ');
+        } catch (e) {
+            return 'N/A';
+        }
+    };
 
     const deleteDraft = (id: number) => {
         if (confirm('Are you sure you want to delete this draft?')) {
@@ -26,6 +61,16 @@ export default function Index({ patients, drafts }: Props) {
             });
         }
     };
+
+    // Debounced server-side search
+    useEffect(() => {
+        if (searchTimeout) clearTimeout(searchTimeout);
+        const t = setTimeout(() => {
+            router.get('/patients', { search: searchQuery }, { preserveState: true, replace: true });
+        }, 300);
+        setSearchTimeout(t);
+        return () => clearTimeout(t);
+    }, [searchQuery]);
 
     return (
         <AppLayout>
@@ -109,7 +154,7 @@ export default function Index({ patients, drafts }: Props) {
                                                 <td className="px-6 py-4">{patient.phone}</td>
                                                 <td className="px-6 py-4 capitalize">{patient.gender}</td>
                                                 <td className="px-6 py-4 text-gray-600">
-                                                    {patient.date_of_birth ? 'Calculated via dob' : 'N/A'}
+                                                    {patient.date_of_birth ? formatAge(patient.date_of_birth) : 'N/A'}
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     {/* Toggle Switch mock */}
@@ -119,13 +164,21 @@ export default function Index({ patients, drafts }: Props) {
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center justify-center gap-2">
-                                                        <button className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center hover:bg-blue-200 transition">
+                                                        <Link
+                                                            href={`/patients/${patient.id}`}
+                                                            className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center hover:bg-blue-200 transition"
+                                                            title="Details"
+                                                        >
                                                             <FileText className="w-4 h-4" />
-                                                        </button>
-                                                        <button className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition">
+                                                        </Link>
+                                                        <Link
+                                                            href={`/patients/${patient.id}/edit`}
+                                                            className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition"
+                                                            title="View"
+                                                        >
                                                             <Eye className="w-4 h-4" />
-                                                        </button>
-                                                        <Link href={`/patients/${patient.id}/edit`} className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition">
+                                                        </Link>
+                                                        <Link href={`/patients/${patient.id}/edit`} className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition" title="Edit">
                                                             <Edit className="w-4 h-4" />
                                                         </Link>
                                                     </div>
