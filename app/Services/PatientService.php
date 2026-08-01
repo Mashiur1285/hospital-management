@@ -7,9 +7,20 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class PatientService
 {
-    public function list(int $perPage = 15): LengthAwarePaginator
+    public function list(?string $search = null, int $perPage = 15): LengthAwarePaginator
     {
-        return Patient::latest()->paginate($perPage);
+        return Patient::query()
+            ->when($search, function ($query, $search) {
+                $query->where(function ($sub) use ($search) {
+                    $sub->where('first_name', 'ilike', "%{$search}%")
+                        ->orWhere('last_name', 'ilike', "%{$search}%")
+                        ->orWhere('phone', 'ilike', "%{$search}%")
+                        ->orWhere('uhid', 'ilike', "%{$search}%");
+                });
+            })
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function create(array $data): Patient

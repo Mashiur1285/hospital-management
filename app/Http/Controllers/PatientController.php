@@ -17,11 +17,14 @@ class PatientController extends Controller
 {
     public function __construct(private PatientService $patientService) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $search = $request->input('search');
+
         return Inertia::render('patients/index', [
-           'patients' => $this->patientService->list(),
+           'patients' => $this->patientService->list($search),
            'drafts'   => DraftPatient::latest()->get(),
+           'search'   => $search,
         ]);
     }
 
@@ -98,5 +101,19 @@ class PatientController extends Controller
         $this->patientService->delete($patient);
 
         return back()->with('success', 'Patient deleted successfully');
+    }
+
+    /**
+     * Show the specified patient.
+     *
+     * For now redirect to the edit page until a dedicated "show" page is implemented.
+     */
+    public function show(Patient $patient)
+    {
+        return Inertia::render('patients/edit', [
+            'patient'     => $patient,
+            'genders'     => collect(Gender::cases())->map(fn($g) => ['name' => $g->label(), 'value' => $g->value]),
+            'bloodGroups' => collect(BloodGroup::cases())->map(fn($bg) => ['name' => $bg->value, 'value' => $bg->value]),
+        ]);
     }
 }
