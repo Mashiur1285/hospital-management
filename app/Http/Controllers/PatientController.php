@@ -96,6 +96,19 @@ class PatientController extends Controller
             ->with('success', 'Patient updated successfully');
     }
 
+    public function updateStatus(Request $request, Patient $patient)
+    {
+        $validated = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $patient->update([
+            'is_active' => $validated['is_active'],
+        ]);
+
+        return back()->with('success', 'Patient status updated successfully');
+    }
+
     public function destroy(Patient $patient)
     {
         $this->patientService->delete($patient);

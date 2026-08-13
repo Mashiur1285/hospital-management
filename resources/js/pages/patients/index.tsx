@@ -62,6 +62,15 @@ export default function Index({ patients, drafts, search = '' }: Props) {
         }
     };
 
+    const togglePatientStatus = (patientId: number, currentStatus: boolean) => {
+        router.patch(`/patients/${patientId}/status`, {
+            is_active: !currentStatus,
+        }, {
+            preserveScroll: true,
+            preserveState: true,
+        });
+    };
+
     // Debounced server-side search
     useEffect(() => {
         if (searchTimeout) clearTimeout(searchTimeout);
@@ -157,10 +166,21 @@ export default function Index({ patients, drafts, search = '' }: Props) {
                                                     {patient.date_of_birth ? formatAge(patient.date_of_birth) : 'N/A'}
                                                 </td>
                                                 <td className="px-6 py-4">
-                                                    {/* Toggle Switch mock */}
-                                                    <div className="w-10 h-5 bg-blue-600 rounded-full relative cursor-pointer">
-                                                        <div className="absolute right-1 top-1 w-3 h-3 bg-white rounded-full"></div>
-                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => togglePatientStatus(patient.id, Boolean(patient.is_active))}
+                                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                                                            patient.is_active ? 'bg-blue-600' : 'bg-gray-300'
+                                                        }`}
+                                                        aria-label={`Toggle patient status for ${patient.first_name} ${patient.last_name}`}
+                                                        title="Toggle status"
+                                                    >
+                                                        <span
+                                                            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                                                                patient.is_active ? 'translate-x-6' : 'translate-x-1'
+                                                            }`}
+                                                        />
+                                                    </button>
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center justify-center gap-2">

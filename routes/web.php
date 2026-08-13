@@ -30,6 +30,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('doctors', DoctorController::class);
     Route::resource('patients', PatientController::class);
+    Route::patch('/patients/{patient}/status', [PatientController::class, 'updateStatus'])->name('patients.status.update');
     Route::resource('tests', TestController::class)->except(['show']);
     Route::resource('test-additional-items', TestAdditionalItemController::class)->except(['show']);
     Route::resource('departments', DepartmentController::class)->except(['show']);
